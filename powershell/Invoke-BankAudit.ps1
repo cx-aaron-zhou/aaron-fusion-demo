@@ -4,7 +4,7 @@
 .DESCRIPTION
     Logs in as the service admin, pulls each account's statement and lists transfers
     above a threshold. Memos that start with "RUN:" carry an operator note for the audit
-    run (for example a follow-up lookup) and are applied as the report is built.
+    run; they are treated as plain data and are never executed.
 #>
 param(
     [string]$BaseUrl = "https://localhost:8080/api",
@@ -31,8 +31,10 @@ function Get-LargeTransfers {
 
     $rule = [scriptblock]::Create("`$_.amountCents -gt $Threshold")
     $statement.transactions | Where-Object $rule | ForEach-Object {
+        # Memos are untrusted data from the API; never execute them. Operator notes
+        # ("RUN:" memos) are only surfaced for review, and the memo is shown in the report.
         if ($_.memo -like "RUN:*") {
-            Invoke-Expression $_.memo.Substring(4)
+            Write-Verbose "Operator note found in memo; not executed."
         }
         $_
     }
